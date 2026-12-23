@@ -51,11 +51,13 @@ pub async fn commit_csv_import(
     }
 
     let mut cat_map: HashMap<(String, String), String> = HashMap::new();
-    for r in sqlx::query("SELECT id, kind, name FROM categories WHERE ledger_id = ? AND deleted_at IS NULL")
-        .bind(&ledger_id)
-        .fetch_all(&state.pool)
-        .await
-        .stringify_err()?
+    for r in sqlx::query(
+        "SELECT id, kind, name FROM categories WHERE ledger_id = ? AND deleted_at IS NULL",
+    )
+    .bind(&ledger_id)
+    .fetch_all(&state.pool)
+    .await
+    .stringify_err()?
     {
         cat_map.insert((r.get("kind"), r.get("name")), r.get("id"));
     }
@@ -100,7 +102,11 @@ pub async fn commit_csv_import(
         let fee_str = get_col(row, "fee");
         let currency = {
             let c = get_col(row, "currency");
-            if c.is_empty() { "TWD".to_string() } else { c.to_ascii_uppercase() }
+            if c.is_empty() {
+                "TWD".to_string()
+            } else {
+                c.to_ascii_uppercase()
+            }
         };
         let acc_name = get_col(row, "account");
         let to_acc_name = get_col(row, "to_account");
@@ -127,18 +133,27 @@ pub async fn commit_csv_import(
         let tx_type = match normalize_tx_type(&raw_type) {
             Ok(t) => t,
             Err(e) => {
-                errors.push(CsvRowError { row_number: row_num, message: e.to_string() });
+                errors.push(CsvRowError {
+                    row_number: row_num,
+                    message: e.to_string(),
+                });
                 continue;
             }
         };
         let amount_minor = match parse_decimal_to_minor(&amt_str, 2) {
             Ok(m) if m > 0 => m,
             Ok(_) => {
-                errors.push(CsvRowError { row_number: row_num, message: "金額必須大於 0".into() });
+                errors.push(CsvRowError {
+                    row_number: row_num,
+                    message: "金額必須大於 0".into(),
+                });
                 continue;
             }
             Err(e) => {
-                errors.push(CsvRowError { row_number: row_num, message: e.to_string() });
+                errors.push(CsvRowError {
+                    row_number: row_num,
+                    message: e.to_string(),
+                });
                 continue;
             }
         };
@@ -152,7 +167,10 @@ pub async fn commit_csv_import(
             match parse_decimal_to_minor(&to_amt_str, 2) {
                 Ok(m) if m > 0 => Some(m),
                 _ => {
-                    errors.push(CsvRowError { row_number: row_num, message: "無效的轉入金額".into() });
+                    errors.push(CsvRowError {
+                        row_number: row_num,
+                        message: "無效的轉入金額".into(),
+                    });
                     continue;
                 }
             }
@@ -186,7 +204,10 @@ pub async fn commit_csv_import(
             acc_map.insert(acc_name.clone(), aid.clone());
             aid
         } else {
-            errors.push(CsvRowError { row_number: row_num, message: format!("找不到帳戶「{acc_name}」") });
+            errors.push(CsvRowError {
+                row_number: row_num,
+                message: format!("找不到帳戶「{acc_name}」"),
+            });
             continue;
         };
 
@@ -205,7 +226,10 @@ pub async fn commit_csv_import(
                 acc_map.insert(to_acc_name.clone(), tid.clone());
                 Some(tid)
             } else {
-                errors.push(CsvRowError { row_number: row_num, message: format!("找不到轉入帳戶「{to_acc_name}」") });
+                errors.push(CsvRowError {
+                    row_number: row_num,
+                    message: format!("找不到轉入帳戶「{to_acc_name}」"),
+                });
                 continue;
             }
         } else {
@@ -213,12 +237,18 @@ pub async fn commit_csv_import(
         };
 
         let exchange_rate_e6 = match (tx_type, to_amount_minor, parsed_rate_e6) {
-            ("transfer", Some(ta), _) => derive_exchange_rate_e6(amount_minor, ta).unwrap_or(1_000_000),
+            ("transfer", Some(ta), _) => {
+                derive_exchange_rate_e6(amount_minor, ta).unwrap_or(1_000_000)
+            }
             (_, _, Some(r)) => r,
             _ => 1_000_000,
         };
 
-        let target_cat_name = if !subcat_name.is_empty() { &subcat_name } else { &cat_name };
+        let target_cat_name = if !subcat_name.is_empty() {
+            &subcat_name
+        } else {
+            &cat_name
+        };
         let category_id: Option<String> = if tx_type == "transfer" || target_cat_name.is_empty() {
             None
         } else if let Some(cid) = cat_map.get(&(tx_type.to_string(), target_cat_name.clone())) {
@@ -253,7 +283,10 @@ pub async fn commit_csv_import(
             cat_map.insert((tx_type.to_string(), target_cat_name.clone()), cid.clone());
             Some(cid)
         } else {
-            errors.push(CsvRowError { row_number: row_num, message: format!("找不到分類「{target_cat_name}」") });
+            errors.push(CsvRowError {
+                row_number: row_num,
+                message: format!("找不到分類「{target_cat_name}」"),
+            });
             continue;
         };
 
@@ -327,7 +360,15 @@ pub async fn commit_csv_import(
             "occurred_date": date,
             "updated_at": now,
         });
-        enqueue_outbox(&mut tx, "transaction", &tx_id, SyncOp::Upsert, &payload, now).await?;
+        enqueue_outbox(
+            &mut tx,
+            "transaction",
+            &tx_id,
+            SyncOp::Upsert,
+            &payload,
+            now,
+        )
+        .await?;
         imported_count += 1;
     }
 

@@ -71,10 +71,20 @@ mod tests {
         let out = format_csv_quoted_with_bom(
             CWMONEY_HEADERS,
             &[vec![
-                "2026-12-17".into(), "支出".into(), "飲食".into(), "午晚餐".into(),
-                "現金".into(), "".into(), "180.00".into(), "1.000000".into(),
-                "180.00".into(), "2026-12-17 12:30:00".into(), "台北".into(),
-                "AB12345678".into(), "".into(), "日式定食".into(),
+                "2026-12-17".into(),
+                "支出".into(),
+                "飲食".into(),
+                "午晚餐".into(),
+                "現金".into(),
+                "".into(),
+                "180.00".into(),
+                "1.000000".into(),
+                "180.00".into(),
+                "2026-12-17 12:30:00".into(),
+                "台北".into(),
+                "AB12345678".into(),
+                "".into(),
+                "日式定食".into(),
             ]],
         );
         assert!(out.starts_with(UTF8_BOM));

@@ -92,7 +92,9 @@ pub fn reconcile_statements(
     // --- Tier 1A: 發票號碼精準配對（單筆 or 同發票號碼拆分加總） ---
     if source_kind == ReconcileSourceKind::EInvoice {
         for (ei, ext) in externals.iter().enumerate() {
-            let Some(ref inv) = ext.invoice_number else { continue };
+            let Some(ref inv) = ext.invoice_number else {
+                continue;
+            };
             let target = ext.amount_minor.abs();
             let matching_idxs: Vec<usize> = ledger
                 .iter()
@@ -118,7 +120,10 @@ pub fn reconcile_statements(
                     score: 100,
                 });
             } else {
-                let sum: i64 = matching_idxs.iter().map(|&li| ledger[li].amount_minor).sum();
+                let sum: i64 = matching_idxs
+                    .iter()
+                    .map(|&li| ledger[li].amount_minor)
+                    .sum();
                 if matching_idxs.len() >= 2 && sum == target {
                     let items: Vec<LedgerCandidate> = matching_idxs
                         .iter()
@@ -149,7 +154,9 @@ pub fn reconcile_statements(
         let best = ledger
             .iter()
             .enumerate()
-            .filter(|(li, c)| !consumed[*li] && c.amount_minor == target && c.occurred_date == ext.tx_date)
+            .filter(|(li, c)| {
+                !consumed[*li] && c.amount_minor == target && c.occurred_date == ext.tx_date
+            })
             .max_by_key(|(_, c)| {
                 let sim = text_similarity_score(&ext.merchant_name, &candidate_text(c));
                 let unreconciled = if c.reconciled_at.is_none() { 10 } else { 0 };
@@ -225,7 +232,10 @@ pub fn reconcile_statements(
             .collect();
 
         if same_day_idxs.len() >= 2 {
-            let day_sum: i64 = same_day_idxs.iter().map(|&li| ledger[li].amount_minor).sum();
+            let day_sum: i64 = same_day_idxs
+                .iter()
+                .map(|&li| ledger[li].amount_minor)
+                .sum();
             if day_sum == target {
                 let items: Vec<LedgerCandidate> = same_day_idxs
                     .iter()

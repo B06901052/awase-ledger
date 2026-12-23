@@ -141,7 +141,11 @@ pub fn parse_einvoice_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatementRo
                         foreign_amount_str: None,
                         foreign_date: None,
                         invoice_number: if inv.is_empty() { None } else { Some(inv) },
-                        seller_tax_id: if tax_id.is_empty() { None } else { Some(tax_id) },
+                        seller_tax_id: if tax_id.is_empty() {
+                            None
+                        } else {
+                            Some(tax_id)
+                        },
                         merchant_name: merchant,
                         card_last4: None,
                         location_code: Some("TW".into()),
@@ -167,7 +171,9 @@ pub fn parse_einvoice_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatementRo
 
 /// 解析信用卡帳單 9 欄明細
 /// 標頭：`消費日,入帳起息日,摘要,幣別,消費地金額,外幣折算日,消費地,末四碼,新臺幣金額`
-pub fn parse_credit_card_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatementRow>, Vec<String>)> {
+pub fn parse_credit_card_csv(
+    csv_text: &str,
+) -> CoreResult<(Vec<ExternalStatementRow>, Vec<String>)> {
     let delim = detect_delimiter(csv_text);
     let table = parse_csv(csv_text, delim)?;
     if table.len() < 2 {
@@ -184,8 +190,11 @@ pub fn parse_credit_card_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatemen
     let c_fx_date = find_col(headers, &["外幣折算日", "外幣折算"]);
     let c_loc = find_col(headers, &["消費地"]);
     let c_last4 = find_col(headers, &["末四碼", "卡號末四碼"]);
-    let c_twd = find_col(headers, &["新臺幣金額", "新台幣金額", "臺幣金額", "台幣金額", "金額"])
-        .ok_or_else(|| CoreError::Csv("找不到「新臺幣金額」欄位".into()))?;
+    let c_twd = find_col(
+        headers,
+        &["新臺幣金額", "新台幣金額", "臺幣金額", "台幣金額", "金額"],
+    )
+    .ok_or_else(|| CoreError::Csv("找不到「新臺幣金額」欄位".into()))?;
 
     let get = |row: &[String], col: Option<usize>| -> String {
         col.and_then(|i| row.get(i))
@@ -232,7 +241,11 @@ pub fn parse_credit_card_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatemen
         };
         let currency = {
             let c = get(row, c_currency);
-            if c.is_empty() { "TWD".into() } else { c.to_ascii_uppercase() }
+            if c.is_empty() {
+                "TWD".into()
+            } else {
+                c.to_ascii_uppercase()
+            }
         };
         let fx_amt = get(row, c_fx_amt);
         let fx_date = get(row, c_fx_date);
@@ -248,8 +261,16 @@ pub fn parse_credit_card_csv(csv_text: &str) -> CoreResult<(Vec<ExternalStatemen
             post_date,
             amount_minor,
             currency,
-            foreign_amount_str: if fx_amt.is_empty() { None } else { Some(fx_amt) },
-            foreign_date: if fx_date.is_empty() { None } else { Some(fx_date) },
+            foreign_amount_str: if fx_amt.is_empty() {
+                None
+            } else {
+                Some(fx_amt)
+            },
+            foreign_date: if fx_date.is_empty() {
+                None
+            } else {
+                Some(fx_date)
+            },
             invoice_number: None,
             seller_tax_id: None,
             merchant_name: merchant,

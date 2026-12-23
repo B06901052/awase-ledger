@@ -121,7 +121,8 @@ pub async fn set_app_setting(
     .stringify_err()?;
 
     if !LOCAL_ONLY_SETTINGS.contains(&key.as_str()) {
-        let payload = serde_json::json!({ "key": key, "value_json": value_json, "updated_at": now });
+        let payload =
+            serde_json::json!({ "key": key, "value_json": value_json, "updated_at": now });
         enqueue_outbox(&mut tx, "app_setting", &key, SyncOp::Upsert, &payload, now).await?;
     }
     tx.commit().await.stringify_err()?;

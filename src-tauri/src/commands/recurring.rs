@@ -122,7 +122,15 @@ pub async fn create_recurring_rule(
         "auto_post": input.auto_post,
         "updated_at": now,
     });
-    enqueue_outbox(&mut tx, "recurring_rule", &id, SyncOp::Upsert, &payload, now).await?;
+    enqueue_outbox(
+        &mut tx,
+        "recurring_rule",
+        &id,
+        SyncOp::Upsert,
+        &payload,
+        now,
+    )
+    .await?;
     tx.commit().await.stringify_err()?;
     Ok(id)
 }
@@ -144,7 +152,15 @@ pub async fn delete_recurring_rule(state: State<'_, AppState>, id: String) -> Re
         return Err("找不到對應規則".into());
     }
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
-    enqueue_outbox(&mut tx, "recurring_rule", &id, SyncOp::Delete, &payload, now).await?;
+    enqueue_outbox(
+        &mut tx,
+        "recurring_rule",
+        &id,
+        SyncOp::Delete,
+        &payload,
+        now,
+    )
+    .await?;
     tx.commit().await.stringify_err()?;
     Ok(())
 }
@@ -216,7 +232,15 @@ pub async fn post_recurring_rule(
             "occurred_date": current_date,
             "updated_at": now,
         });
-        enqueue_outbox(&mut tx, "transaction", &tx_id, SyncOp::Upsert, &tx_payload, now).await?;
+        enqueue_outbox(
+            &mut tx,
+            "transaction",
+            &tx_id,
+            SyncOp::Upsert,
+            &tx_payload,
+            now,
+        )
+        .await?;
     }
 
     sqlx::query(
@@ -236,7 +260,15 @@ pub async fn post_recurring_rule(
         "enabled": still_enabled,
         "updated_at": now,
     });
-    enqueue_outbox(&mut tx, "recurring_rule", &rule_id, SyncOp::Upsert, &rule_payload, now).await?;
+    enqueue_outbox(
+        &mut tx,
+        "recurring_rule",
+        &rule_id,
+        SyncOp::Upsert,
+        &rule_payload,
+        now,
+    )
+    .await?;
     tx.commit().await.stringify_err()?;
     Ok(())
 }

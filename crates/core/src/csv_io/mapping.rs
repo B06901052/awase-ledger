@@ -89,7 +89,10 @@ pub fn normalize_cwmoney_project(raw: &str) -> &str {
 
 /// 解析 CWMoney「轉帳」布林旗標（「是」/「否」），非目標帳戶名稱
 pub fn parse_cwmoney_is_transfer(raw: &str) -> bool {
-    matches!(raw.trim().to_ascii_lowercase().as_str(), "是" | "true" | "1" | "yes" | "y")
+    matches!(
+        raw.trim().to_ascii_lowercase().as_str(),
+        "是" | "true" | "1" | "yes" | "y"
+    )
 }
 
 /// 正規化 CWMoney 日期欄位（支援 `2026/12/17`、`2026-12-17 12:30`、`2026/12/17 12:30:00`）

@@ -50,7 +50,11 @@ pub async fn get_report_overview(
     drill_parent_id: Option<String>,
 ) -> Result<ReportOverview, String> {
     let ledger_id = active_ledger_id(&state.pool).await?;
-    let kind_filter = if tx_type == "income" { "income" } else { "expense" };
+    let kind_filter = if tx_type == "income" {
+        "income"
+    } else {
+        "expense"
+    };
     let pattern = format!("{period_value}%");
 
     let totals = sqlx::query(

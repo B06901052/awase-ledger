@@ -268,7 +268,9 @@ pub async fn delete_account(state: State<'_, AppState>, id: String) -> Result<()
     .stringify_err()?;
 
     if tx_count > 0 {
-        return Err(format!("此帳戶尚有 {tx_count} 筆有效紀錄，無法刪除（建議改設為隱藏）"));
+        return Err(format!(
+            "此帳戶尚有 {tx_count} 筆有效紀錄，無法刪除（建議改設為隱藏）"
+        ));
     }
 
     let now = now_unix_ms();
@@ -296,22 +298,20 @@ pub async fn delete_account(state: State<'_, AppState>, id: String) -> Result<()
 #[tauri::command]
 pub async fn get_net_worth_summary(state: State<'_, AppState>) -> Result<NetWorthSummary, String> {
     let ledger_id = active_ledger_id(&state.pool).await?;
-    let base_currency: String = sqlx::query_scalar(
-        "SELECT base_currency FROM ledgers WHERE id = ?",
-    )
-    .bind(&ledger_id)
-    .fetch_optional(&state.pool)
-    .await
-    .stringify_err()?
-    .unwrap_or_else(|| "TWD".to_string());
+    let base_currency: String =
+        sqlx::query_scalar("SELECT base_currency FROM ledgers WHERE id = ?")
+            .bind(&ledger_id)
+            .fetch_optional(&state.pool)
+            .await
+            .stringify_err()?
+            .unwrap_or_else(|| "TWD".to_string());
 
-    let rate_rows = sqlx::query(
-        "SELECT quote_currency, rate_e6 FROM exchange_rates WHERE base_currency = ?",
-    )
-    .bind(&base_currency)
-    .fetch_all(&state.pool)
-    .await
-    .stringify_err()?;
+    let rate_rows =
+        sqlx::query("SELECT quote_currency, rate_e6 FROM exchange_rates WHERE base_currency = ?")
+            .bind(&base_currency)
+            .fetch_all(&state.pool)
+            .await
+            .stringify_err()?;
 
     let mut rates: HashMap<String, i64> = HashMap::new();
     rates.insert(base_currency.clone(), 1_000_000);

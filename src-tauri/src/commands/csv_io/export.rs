@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Local};
 use cw_ledger_core::csv_io::{
-    format_csv_quoted_with_bom, format_csv_with_bom, tx_type_to_zh,
-    CWMONEY_HEADERS, CWMONEY_NO_PROJECT, STANDARD_HEADERS,
+    format_csv_quoted_with_bom, format_csv_with_bom, tx_type_to_zh, CWMONEY_HEADERS,
+    CWMONEY_NO_PROJECT, STANDARD_HEADERS,
 };
 use sqlx::Row;
 use tauri::State;
@@ -63,10 +63,7 @@ fn row_matches_filter(r: &sqlx::sqlite::SqliteRow, f: &CsvExportFilter) -> bool 
             return false;
         }
     }
-    if !f.include_transfers && tx_type == "transfer" {
-        return false;
-    }
-    true
+    f.include_transfers || tx_type != "transfer"
 }
 
 #[tauri::command]

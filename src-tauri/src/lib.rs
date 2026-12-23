@@ -32,7 +32,9 @@ use tauri::Manager;
 const INIT_SQL: &str = include_str!("../../migrations/0001_init.sql");
 const SEED_SQL: &str = include_str!("../../migrations/0002_seed.sql");
 
-async fn init_db(db_path: &std::path::Path) -> Result<sqlx::SqlitePool, Box<dyn std::error::Error>> {
+async fn init_db(
+    db_path: &std::path::Path,
+) -> Result<sqlx::SqlitePool, Box<dyn std::error::Error>> {
     if let Some(parent) = db_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -50,9 +52,10 @@ async fn init_db(db_path: &std::path::Path) -> Result<sqlx::SqlitePool, Box<dyn 
     sqlx::raw_sql(INIT_SQL).execute(&pool).await?;
     sqlx::raw_sql(SEED_SQL).execute(&pool).await?;
     // 安全升級舊資料庫：檢查 transactions 是否已含對帳欄位
-    let cols: Vec<(i64, String)> = sqlx::query_as("SELECT cid, name FROM pragma_table_info('transactions')")
-        .fetch_all(&pool)
-        .await?;
+    let cols: Vec<(i64, String)> =
+        sqlx::query_as("SELECT cid, name FROM pragma_table_info('transactions')")
+            .fetch_all(&pool)
+            .await?;
     if !cols.iter().any(|(_, n)| n == "reconciled_at") {
         sqlx::query("ALTER TABLE transactions ADD COLUMN reconciled_at INTEGER")
             .execute(&pool)

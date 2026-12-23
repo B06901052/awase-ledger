@@ -133,7 +133,8 @@ pub async fn update_project(
         return Err("找不到對應專案".into());
     }
 
-    let payload = serde_json::json!({ "id": id, "name": name, "status": input.status, "updated_at": now });
+    let payload =
+        serde_json::json!({ "id": id, "name": name, "status": input.status, "updated_at": now });
     enqueue_outbox(&mut tx, "project", &id, SyncOp::Upsert, &payload, now).await?;
     tx.commit().await.stringify_err()?;
     Ok(())

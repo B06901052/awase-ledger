@@ -51,7 +51,7 @@ pub fn normalize_match_text(raw: &str) -> String {
         let mapped = match c {
             '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
             '\u{3000}' => ' ',
-            '－' | '—' | '–' => '-',
+            '—' | '–' => '-',
             _ => c,
         };
         for lc in mapped.to_lowercase() {

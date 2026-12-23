@@ -109,7 +109,11 @@ pub async fn preview_csv_import(
     }
 
     Ok(CsvPreviewResult {
-        detected_format: if cwmoney { "cwmoney".into() } else { "standard".into() },
+        detected_format: if cwmoney {
+            "cwmoney".into()
+        } else {
+            "standard".into()
+        },
         delimiter: delim.to_string(),
         headers,
         detected_mapping: map,

@@ -63,7 +63,11 @@ fn add_months_clamped(date: NaiveDate, months: i32) -> NaiveDate {
 }
 
 /// 計算下一次執行日期 (YYYY-MM-DD)，月底日期自動夾擠（如 1/31 + 1 個月 -> 2/28）
-pub fn advance_next_date(current_iso: &str, freq: RecurrenceFreq, interval_n: i32) -> CoreResult<String> {
+pub fn advance_next_date(
+    current_iso: &str,
+    freq: RecurrenceFreq,
+    interval_n: i32,
+) -> CoreResult<String> {
     let step = interval_n.max(1);
     let date = NaiveDate::parse_from_str(current_iso.trim(), "%Y-%m-%d")
         .map_err(|_| CoreError::Validation(format!("無效日期格式: {current_iso}")))?;
@@ -83,9 +87,21 @@ mod tests {
 
     #[test]
     fn advances_recurring_dates_and_clamps_month_end() {
-        assert_eq!(advance_next_date("2026-01-31", RecurrenceFreq::Monthly, 1).unwrap(), "2026-02-28");
-        assert_eq!(advance_next_date("2026-12-01", RecurrenceFreq::Bimonthly, 1).unwrap(), "2027-02-01");
-        assert_eq!(advance_next_date("2026-12-17", RecurrenceFreq::Weekly, 2).unwrap(), "2026-12-31");
-        assert_eq!(advance_next_date("2026-12-17", RecurrenceFreq::Yearly, 1).unwrap(), "2027-12-17");
+        assert_eq!(
+            advance_next_date("2026-01-31", RecurrenceFreq::Monthly, 1).unwrap(),
+            "2026-02-28"
+        );
+        assert_eq!(
+            advance_next_date("2026-12-01", RecurrenceFreq::Bimonthly, 1).unwrap(),
+            "2027-02-01"
+        );
+        assert_eq!(
+            advance_next_date("2026-12-17", RecurrenceFreq::Weekly, 2).unwrap(),
+            "2026-12-31"
+        );
+        assert_eq!(
+            advance_next_date("2026-12-17", RecurrenceFreq::Yearly, 1).unwrap(),
+            "2027-12-17"
+        );
     }
 }

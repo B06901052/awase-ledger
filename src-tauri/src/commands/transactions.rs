@@ -89,14 +89,13 @@ async fn resolve_currencies_and_rate(
         return Err("手續費不可為負數".into());
     }
 
-    let from_currency: String = sqlx::query_scalar(
-        "SELECT currency FROM accounts WHERE id = ? AND deleted_at IS NULL",
-    )
-    .bind(&input.account_id)
-    .fetch_optional(pool)
-    .await
-    .stringify_err()?
-    .ok_or_else(|| "找不到轉出／付款帳戶".to_string())?;
+    let from_currency: String =
+        sqlx::query_scalar("SELECT currency FROM accounts WHERE id = ? AND deleted_at IS NULL")
+            .bind(&input.account_id)
+            .fetch_optional(pool)
+            .await
+            .stringify_err()?
+            .ok_or_else(|| "找不到轉出／付款帳戶".to_string())?;
 
     if input.tx_type == "transfer" {
         let to_id = input
@@ -106,19 +105,18 @@ async fn resolve_currencies_and_rate(
         if to_id == input.account_id {
             return Err("轉出與轉入帳戶不可相同".into());
         }
-        let to_currency: String = sqlx::query_scalar(
-            "SELECT currency FROM accounts WHERE id = ? AND deleted_at IS NULL",
-        )
-        .bind(to_id)
-        .fetch_optional(pool)
-        .await
-        .stringify_err()?
-        .ok_or_else(|| "找不到轉入帳戶".to_string())?;
+        let to_currency: String =
+            sqlx::query_scalar("SELECT currency FROM accounts WHERE id = ? AND deleted_at IS NULL")
+                .bind(to_id)
+                .fetch_optional(pool)
+                .await
+                .stringify_err()?
+                .ok_or_else(|| "找不到轉入帳戶".to_string())?;
 
         if from_currency != to_currency {
-            let to_amt = input
-                .to_amount_minor
-                .ok_or_else(|| format!("跨幣別轉帳 ({from_currency} → {to_currency}) 請填入實際入帳金額"))?;
+            let to_amt = input.to_amount_minor.ok_or_else(|| {
+                format!("跨幣別轉帳 ({from_currency} → {to_currency}) 請填入實際入帳金額")
+            })?;
             let rate_e6 = derive_exchange_rate_e6(input.amount_minor, to_amt)
                 .ok_or_else(|| "無法計算有效匯率，請確認金額皆大於 0".to_string())?;
             return Ok((from_currency, Some(to_amt), rate_e6));
@@ -185,11 +183,7 @@ pub async fn list_transactions(
     qb.push(" ORDER BY t.occurred_date DESC, COALESCE(t.occurred_time,'00:00') DESC, t.updated_at DESC LIMIT ")
         .push_bind(limit);
 
-    let rows = qb
-        .build()
-        .fetch_all(&state.pool)
-        .await
-        .stringify_err()?;
+    let rows = qb.build().fetch_all(&state.pool).await.stringify_err()?;
 
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {

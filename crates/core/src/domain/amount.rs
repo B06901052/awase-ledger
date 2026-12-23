@@ -34,10 +34,7 @@ pub fn decimal_to_minor(dec: Decimal, scale: u32) -> CoreResult<i64> {
 
 /// 安全計算含 + - * / () 的四則運算字串（使用 Decimal，避免 JS 浮點誤差）
 pub fn eval_amount_expr(expr: &str) -> CoreResult<Decimal> {
-    let normalized = expr
-        .replace('×', "*")
-        .replace('÷', "/")
-        .replace(',', "");
+    let normalized = expr.replace('×', "*").replace('÷', "/").replace(',', "");
     let tokens = tokenize(&normalized)?;
     if tokens.is_empty() {
         return Err(CoreError::Validation("計算式不可為空".into()));
@@ -103,7 +100,9 @@ fn tokenize(s: &str) -> CoreResult<Vec<Token>> {
                 tokens.push(Token::Num(num));
             }
             other => {
-                return Err(CoreError::Validation(format!("計算式包含不支援字元: {other}")));
+                return Err(CoreError::Validation(format!(
+                    "計算式包含不支援字元: {other}"
+                )));
             }
         }
     }

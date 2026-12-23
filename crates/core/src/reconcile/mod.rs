@@ -24,7 +24,13 @@ pub use types::{
 mod tests {
     use super::*;
 
-    fn mk_tx(id: &str, date: &str, amt_yuan: i64, note: &str, inv: Option<&str>) -> LedgerCandidate {
+    fn mk_tx(
+        id: &str,
+        date: &str,
+        amt_yuan: i64,
+        note: &str,
+        inv: Option<&str>,
+    ) -> LedgerCandidate {
         LedgerCandidate {
             id: id.into(),
             occurred_date: date.into(),

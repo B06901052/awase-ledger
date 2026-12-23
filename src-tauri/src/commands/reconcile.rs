@@ -13,7 +13,7 @@ use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 fn merge_reconciled_source(existing: Option<&str>, incoming: &str) -> String {
     match existing.map(str::trim) {
-        Some(prev) if prev == "both" => "both".to_string(),
+        Some("both") => "both".to_string(),
         Some(prev) if prev == "e_invoice" && incoming == "credit_card" => "both".to_string(),
         Some(prev) if prev == "credit_card" && incoming == "e_invoice" => "both".to_string(),
         _ => incoming.to_string(),
@@ -36,9 +36,7 @@ pub async fn run_reconciliation(
 
     let (externals, warnings) = match source_kind {
         ReconcileSourceKind::EInvoice => parse_einvoice_csv(&csv_text).stringify_err()?,
-        ReconcileSourceKind::CreditCard => {
-            parse_credit_card_csv(&csv_text).stringify_err()?
-        }
+        ReconcileSourceKind::CreditCard => parse_credit_card_csv(&csv_text).stringify_err()?,
     };
 
     if externals.is_empty() {
@@ -81,11 +79,7 @@ pub async fn run_reconciliation(
     }
     qb.push(" ORDER BY t.occurred_date ASC, t.updated_at ASC");
 
-    let rows = qb
-        .build()
-        .fetch_all(&state.pool)
-        .await
-        .stringify_err()?;
+    let rows = qb.build().fetch_all(&state.pool).await.stringify_err()?;
 
     let ledger: Vec<LedgerCandidate> = rows
         .into_iter()
