@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Calculator, Delete, RotateCcw, X } from "lucide-react";
+import { Calculator, RotateCcw, X } from "lucide-react";
+import CalculatorKeypad from "./CalculatorKeypad";
 import { api } from "../lib/ipc";
 import { evalSimpleExpr, minorToInput, parseInputToMinor, todayIso } from "../lib/format";
 import type { AccountView, CategoryView, ProjectView, TransactionView, TxType } from "../lib/types";
@@ -16,13 +17,6 @@ interface Props {
   onStickyDateChange: (date: string) => void;
   editingTx?: TransactionView | null;
 }
-
-const KEYS = [
-  "7", "8", "9", "÷",
-  "4", "5", "6", "×",
-  "1", "2", "3", "-",
-  "0", ".", "C", "+",
-];
 
 export default function QuickAddModal({
   open,
@@ -250,32 +244,11 @@ export default function QuickAddModal({
               </p>
             )}
             {showCalc && (
-              <div className="grid grid-cols-4 gap-1.5 mt-2">
-                {KEYS.map((k) => (
-                  <button
-                    type="button"
-                    key={k}
-                    onClick={() => handleKey(k)}
-                    className="py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium text-sm tabular-nums"
-                  >
-                    {k}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setExpr((p) => p.slice(0, -1))}
-                  className="col-span-2 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center gap-1 text-sm"
-                >
-                  <Delete className="w-4 h-4" /> 退格
-                </button>
-                <button
-                  type="button"
-                  onClick={handleEquals}
-                  className="col-span-2 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium text-sm"
-                >
-                  =
-                </button>
-              </div>
+              <CalculatorKeypad
+                onKey={handleKey}
+                onBackspace={() => setExpr((p) => p.slice(0, -1))}
+                onEquals={handleEquals}
+              />
             )}
           </div>
 

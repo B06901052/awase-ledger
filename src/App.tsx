@@ -1,27 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Calendar,
-  CheckCheck,
-  Eye,
-  EyeOff,
-  FileSpreadsheet,
-  FolderKanban,
-  LayoutDashboard,
-  List,
-  Lock,
-  Menu,
-  Moon,
-  PieChart,
-  Plus,
-  Repeat,
-  Settings,
-  Sun,
-  Tags,
-  Target,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Eye, EyeOff, List, Lock, Menu, Moon, PieChart, Plus, Sun, Wallet, X } from "lucide-react";
 import { api } from "./lib/ipc";
+import { sha256Hex } from "./lib/hash";
 import { currentYearMonth, formatMinor, todayIso } from "./lib/format";
 import type {
   AccountView,
@@ -33,6 +13,7 @@ import type {
   TransactionView,
 } from "./lib/types";
 import QuickAddModal from "./components/QuickAddModal";
+import { NAV_ITEMS, type PageId } from "./components/navigation";
 import DashboardPage from "./pages/DashboardPage";
 import TransactionsPage from "./pages/TransactionsPage";
 import CalendarPage from "./pages/CalendarPage";
@@ -45,43 +26,6 @@ import CategoriesPage from "./pages/CategoriesPage";
 import CsvPage from "./pages/CsvPage";
 import ReconcilePage from "./pages/ReconcilePage";
 import SettingsPage from "./pages/SettingsPage";
-
-type PageId =
-  | "dashboard"
-  | "transactions"
-  | "calendar"
-  | "accounts"
-  | "reports"
-  | "budgets"
-  | "projects"
-  | "recurring"
-  | "categories"
-  | "csv"
-  | "reconcile"
-  | "settings";
-
-const NAV_ITEMS: { id: PageId; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "dashboard", label: "總覽", icon: LayoutDashboard },
-  { id: "transactions", label: "記帳明細", icon: List },
-  { id: "calendar", label: "月曆", icon: Calendar },
-  { id: "accounts", label: "帳戶資產", icon: Wallet },
-  { id: "reports", label: "統計報表", icon: PieChart },
-  { id: "budgets", label: "預算", icon: Target },
-  { id: "projects", label: "專案管理", icon: FolderKanban },
-  { id: "recurring", label: "固定收支", icon: Repeat },
-  { id: "categories", label: "分類管理", icon: Tags },
-  { id: "csv", label: "CSV 匯入匯出", icon: FileSpreadsheet },
-  { id: "reconcile", label: "發票與刷卡對帳", icon: CheckCheck },
-  { id: "settings", label: "設定", icon: Settings },
-];
-
-async function sha256Hex(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 export default function App() {
   const [active, setActive] = useState<PageId>("dashboard");

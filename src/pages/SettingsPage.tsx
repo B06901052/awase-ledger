@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lock, QrCode, Unlock } from "lucide-react";
 import { api } from "../lib/ipc";
+import { sha256Hex } from "../lib/hash";
 
 export const ACCENT_PRESETS = [
   { name: "陶土橘", hex: "#C97A63" },
@@ -13,14 +14,6 @@ export const ACCENT_PRESETS = [
   { name: "青碧", hex: "#0d9488" },
   { name: "石板灰", hex: "#475569" },
 ];
-
-async function sha256Hex(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 interface Props {
   accent: string;
