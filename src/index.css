@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --color-accent: #C97A63;
+  --paper-bg: #FAF8F3;
+  --paper-sidebar: #F4EFE6;
+  --paper-card: #FFFFFF;
+  --paper-surface: #F6F1E8;
+  --paper-border: #E7DFD2;
+  --paper-ink: #3E362E;
+  --paper-muted: #847A6D;
+  --paper-income: #628C72;
+  --paper-expense: #C96A5B;
+}
+
+.dark {
+  color-scheme: dark;
+  --paper-bg: #1E1A16;
+  --paper-sidebar: #25201B;
+  --paper-card: #2B2520;
+  --paper-surface: #352E27;
+  --paper-border: #463C33;
+  --paper-ink: #EFEAE2;
+  --paper-muted: #A69C8E;
+  --paper-income: #7FB091;
+  --paper-expense: #E08A78;
+}
+
+body {
+  font-family: "Noto Sans TC", "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif;
+  background-color: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+/* 溫潤紙感卡片與邊框統一 */
+.rounded-card {
+  border-radius: 16px;
+  border-color: var(--paper-border) !important;
+  background-color: var(--paper-card) !important;
+  box-shadow: 0 2px 10px -4px rgba(62, 54, 46, 0.06);
+}
+
+/* 強制所有原生表單元件在淺色與暖深色模式下維持高對比（含 WebKitGTK / WebView2） */
+select,
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  color: var(--paper-ink) !important;
+  background-color: var(--paper-surface) !important;
+  border-color: var(--paper-border) !important;
+}
+
+select option {
+  color: var(--paper-ink) !important;
+  background-color: var(--paper-card) !important;
+}
+
+/* 統一將既有頁面寫死的藍色主按鈕映射至主題強調色 (預設陶土橘) */
+button.bg-blue-600 {
+  background-color: var(--color-accent) !important;
+  color: #ffffff !important;
+}
+button.bg-blue-600:hover {
+  opacity: 0.9;
+}
+
+/* 暖深色模式中和殘留的冷灰 slate 標籤與輸入框底色 */
+.dark .bg-slate-800,
+.dark .dark\:bg-slate-800 {
+  background-color: var(--paper-surface) !important;
+}
+.dark .bg-slate-900,
+.dark .dark\:bg-slate-900 {
+  background-color: var(--paper-card) !important;
+}
+.dark .border-slate-700,
+.dark .dark\:border-slate-700,
+.dark .border-slate-800,
+.dark .dark\:border-slate-800 {
+  border-color: var(--paper-border) !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

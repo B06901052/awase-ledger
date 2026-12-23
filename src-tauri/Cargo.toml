@@ -1,0 +1,22 @@
+[package]
+name = "cw-rust-ledger-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cw_rust_ledger_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cw-ledger-core = { path = "../crates/core" }
+tauri = { version = "2", features = [] }
+serde.workspace = true
+serde_json.workspace = true
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+chrono.workspace = true
+rust_decimal.workspace = true
