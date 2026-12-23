@@ -1,9 +1,8 @@
 //! 三層比對引擎：精準 → 單筆模糊 → 受控拆分（1-to-N 子集合加總）。
 
 use chrono::Duration;
-use std::collections::{HashMap, HashSet};
 
-use super::normalize::{normalize_match_text, parse_date_opt, text_similarity_score};
+use super::normalize::{parse_date_opt, text_similarity_score};
 use super::types::{
     ExternalStatementRow, LedgerCandidate, ReconcileMatch, ReconcileReport, ReconcileSourceKind,
 };
