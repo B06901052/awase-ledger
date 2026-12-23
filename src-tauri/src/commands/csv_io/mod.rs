@@ -2,6 +2,7 @@
 //! 拆分：`export` 標準/CWMoney 匯出、`preview` 匯入預覽、`commit` 匯入提交；
 //! 共用 DTO 與匯入輔助（日期驗證、匯率解析、既有去重集合）保留於此。
 //! IPC 介面（command 名稱與參數）不變。
+use crate::repo::StringifyErr;
 
 mod commit;
 mod export;
@@ -86,7 +87,7 @@ pub(super) async fn existing_dedup_sets(
     .bind(ledger_id)
     .fetch_all(pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let mut ids = HashSet::new();
     let mut sigs = HashSet::new();

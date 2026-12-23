@@ -9,7 +9,7 @@ use sqlx::Row;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 fn merge_reconciled_source(existing: Option<&str>, incoming: &str) -> String {
     match existing.map(str::trim) {
@@ -35,9 +35,9 @@ pub async fn run_reconciliation(
         .clamp(0, 14);
 
     let (externals, warnings) = match source_kind {
-        ReconcileSourceKind::EInvoice => parse_einvoice_csv(&csv_text).map_err(|e| e.to_string())?,
+        ReconcileSourceKind::EInvoice => parse_einvoice_csv(&csv_text).stringify_err()?,
         ReconcileSourceKind::CreditCard => {
-            parse_credit_card_csv(&csv_text).map_err(|e| e.to_string())?
+            parse_credit_card_csv(&csv_text).stringify_err()?
         }
     };
 
@@ -85,7 +85,7 @@ pub async fn run_reconciliation(
         .build()
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
     let ledger: Vec<LedgerCandidate> = rows
         .into_iter()
@@ -132,7 +132,7 @@ pub async fn mark_transactions_reconciled(
 
     let ledger_id = active_ledger_id(&state.pool).await?;
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let mut updated = 0usize;
 
     for id in &tx_ids {
@@ -143,7 +143,7 @@ pub async fn mark_transactions_reconciled(
         .bind(&ledger_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         let Some(r) = row else { continue };
         let existing_src: Option<String> = r.get("reconciled_source");
@@ -169,7 +169,7 @@ pub async fn mark_transactions_reconciled(
         .bind(&ledger_id)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         let payload = serde_json::json!({
             "id": id,
@@ -181,7 +181,7 @@ pub async fn mark_transactions_reconciled(
         updated += 1;
     }
 
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(updated)
 }
 
@@ -203,7 +203,7 @@ pub async fn backfill_invoice_number(
 
     let ledger_id = active_ledger_id(&state.pool).await?;
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let mut updated = 0usize;
 
     for id in &tx_ids {
@@ -214,7 +214,7 @@ pub async fn backfill_invoice_number(
         .bind(&ledger_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         let Some(r) = row else { continue };
         let existing_at: Option<i64> = r.get("reconciled_at");
@@ -243,7 +243,7 @@ pub async fn backfill_invoice_number(
         .bind(&ledger_id)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         let payload = serde_json::json!({
             "id": id,
@@ -256,6 +256,6 @@ pub async fn backfill_invoice_number(
         updated += 1;
     }
 
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(updated)
 }

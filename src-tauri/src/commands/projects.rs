@@ -5,7 +5,7 @@ use sqlx::Row;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ProjectView {
@@ -39,7 +39,7 @@ pub async fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectView
     .bind(&ledger_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     Ok(rows
         .into_iter()
@@ -74,7 +74,7 @@ pub async fn create_project(
     let id = new_id();
     let now = now_unix_ms();
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO projects (            id, ledger_id, name, budget_minor, start_date, end_date, status, updated_at, deleted_at         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)",
     )
@@ -88,7 +88,7 @@ pub async fn create_project(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let payload = serde_json::json!({
         "id": id,
@@ -98,7 +98,7 @@ pub async fn create_project(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "project", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(id)
 }
 
@@ -114,7 +114,7 @@ pub async fn update_project(
     }
     let now = now_unix_ms();
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE projects SET             name = ?, budget_minor = ?, start_date = ?, end_date = ?, status = ?, updated_at = ?          WHERE id = ? AND deleted_at IS NULL",
     )
@@ -127,7 +127,7 @@ pub async fn update_project(
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     if res.rows_affected() == 0 {
         return Err("找不到對應專案".into());
@@ -135,14 +135,14 @@ pub async fn update_project(
 
     let payload = serde_json::json!({ "id": id, "name": name, "status": input.status, "updated_at": now });
     enqueue_outbox(&mut tx, "project", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn delete_project(state: State<'_, AppState>, id: String) -> Result<(), String> {
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE projects SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
     )
@@ -151,13 +151,13 @@ pub async fn delete_project(state: State<'_, AppState>, id: String) -> Result<()
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     if res.rows_affected() == 0 {
         return Err("找不到對應專案".into());
     }
 
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
     enqueue_outbox(&mut tx, "project", &id, SyncOp::Delete, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }

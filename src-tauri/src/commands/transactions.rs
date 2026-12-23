@@ -6,7 +6,7 @@ use sqlx::{QueryBuilder, Row, Sqlite};
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TransactionView {
@@ -95,7 +95,7 @@ async fn resolve_currencies_and_rate(
     .bind(&input.account_id)
     .fetch_optional(pool)
     .await
-    .map_err(|e| e.to_string())?
+    .stringify_err()?
     .ok_or_else(|| "找不到轉出／付款帳戶".to_string())?;
 
     if input.tx_type == "transfer" {
@@ -112,7 +112,7 @@ async fn resolve_currencies_and_rate(
         .bind(to_id)
         .fetch_optional(pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
         .ok_or_else(|| "找不到轉入帳戶".to_string())?;
 
         if from_currency != to_currency {
@@ -189,7 +189,7 @@ pub async fn list_transactions(
         .build()
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
@@ -244,7 +244,7 @@ pub async fn create_transaction(
     let ledger_id = active_ledger_id(&state.pool).await?;
     let id = new_id();
     let now = now_unix_ms();
-    let tags_json = serde_json::to_string(&input.tags).map_err(|e| e.to_string())?;
+    let tags_json = serde_json::to_string(&input.tags).stringify_err()?;
     let cat_id = if input.tx_type == "transfer" {
         None
     } else {
@@ -256,7 +256,7 @@ pub async fn create_transaction(
         None
     };
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO transactions (            id, ledger_id, tx_type, amount_minor, currency, exchange_rate_e6,             account_id, to_account_id, to_amount_minor, fee_minor, category_id, project_id,             occurred_date, occurred_time, note, tags_json, location_name, invoice_number,             updated_at, deleted_at         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
     )
@@ -281,7 +281,7 @@ pub async fn create_transaction(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let payload = serde_json::json!({
         "id": id,
@@ -298,7 +298,7 @@ pub async fn create_transaction(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "transaction", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(id)
 }
 
@@ -315,7 +315,7 @@ pub async fn update_transaction(
         resolve_currencies_and_rate(&state.pool, &input).await?;
 
     let now = now_unix_ms();
-    let tags_json = serde_json::to_string(&input.tags).map_err(|e| e.to_string())?;
+    let tags_json = serde_json::to_string(&input.tags).stringify_err()?;
     let cat_id = if input.tx_type == "transfer" {
         None
     } else {
@@ -327,7 +327,7 @@ pub async fn update_transaction(
         None
     };
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE transactions SET             tx_type = ?, amount_minor = ?, currency = ?, exchange_rate_e6 = ?,             account_id = ?, to_account_id = ?, to_amount_minor = ?, fee_minor = ?,             category_id = ?, project_id = ?, occurred_date = ?, occurred_time = ?,             note = ?, tags_json = ?, location_name = ?, invoice_number = ?, updated_at = ?          WHERE id = ? AND deleted_at IS NULL",
     )
@@ -351,7 +351,7 @@ pub async fn update_transaction(
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     if res.rows_affected() == 0 {
         return Err("找不到對應紀錄".into());
@@ -366,14 +366,14 @@ pub async fn update_transaction(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "transaction", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn delete_transaction(state: State<'_, AppState>, id: String) -> Result<(), String> {
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
     )
@@ -382,14 +382,14 @@ pub async fn delete_transaction(state: State<'_, AppState>, id: String) -> Resul
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     if res.rows_affected() == 0 {
         return Err("找不到對應紀錄".into());
     }
 
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
     enqueue_outbox(&mut tx, "transaction", &id, SyncOp::Delete, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -408,7 +408,7 @@ pub async fn get_month_calendar(
     .bind(&pattern)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     Ok(rows
         .into_iter()

@@ -6,7 +6,7 @@ use sqlx::Row;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecurringTemplate {
@@ -59,7 +59,7 @@ pub async fn list_recurring_rules(
     .bind(&ledger_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let mut out = Vec::new();
     for r in rows {
@@ -89,14 +89,14 @@ pub async fn create_recurring_rule(
     if input.template.amount_minor <= 0 {
         return Err("金額必須大於 0".into());
     }
-    let _ = RecurrenceFreq::parse(&input.freq).map_err(|e| e.to_string())?;
+    let _ = RecurrenceFreq::parse(&input.freq).stringify_err()?;
     let ledger_id = active_ledger_id(&state.pool).await?;
     let id = new_id();
     let now = now_unix_ms();
-    let tpl_json = serde_json::to_string(&input.template).map_err(|e| e.to_string())?;
+    let tpl_json = serde_json::to_string(&input.template).stringify_err()?;
     let interval_n = input.interval_n.max(1);
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO recurring_rules (            id, ledger_id, template_json, freq, interval_n, start_date, end_date, next_run_date, auto_post, enabled, updated_at, deleted_at         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
     )
@@ -113,7 +113,7 @@ pub async fn create_recurring_rule(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let payload = serde_json::json!({
         "id": id,
@@ -123,14 +123,14 @@ pub async fn create_recurring_rule(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "recurring_rule", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(id)
 }
 
 #[tauri::command]
 pub async fn delete_recurring_rule(state: State<'_, AppState>, id: String) -> Result<(), String> {
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE recurring_rules SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
     )
@@ -139,13 +139,13 @@ pub async fn delete_recurring_rule(state: State<'_, AppState>, id: String) -> Re
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     if res.rows_affected() == 0 {
         return Err("找不到對應規則".into());
     }
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
     enqueue_outbox(&mut tx, "recurring_rule", &id, SyncOp::Delete, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -162,24 +162,24 @@ pub async fn post_recurring_rule(
     .bind(&rule_id)
     .fetch_optional(&state.pool)
     .await
-    .map_err(|e| e.to_string())?
+    .stringify_err()?
     .ok_or_else(|| "找不到對應規則".to_string())?;
 
     let tpl_json: String = row.get("template_json");
-    let tpl: RecurringTemplate = serde_json::from_str(&tpl_json).map_err(|e| e.to_string())?;
+    let tpl: RecurringTemplate = serde_json::from_str(&tpl_json).stringify_err()?;
     let freq_str: String = row.get("freq");
-    let freq = RecurrenceFreq::parse(&freq_str).map_err(|e| e.to_string())?;
+    let freq = RecurrenceFreq::parse(&freq_str).stringify_err()?;
     let interval_n: i64 = row.get("interval_n");
     let current_date: String = row.get("next_run_date");
     let end_date: Option<String> = row.get("end_date");
-    let next_date = advance_next_date(&current_date, freq, interval_n as i32).map_err(|e| e.to_string())?;
+    let next_date = advance_next_date(&current_date, freq, interval_n as i32).stringify_err()?;
     let now = now_unix_ms();
 
     let currency: String = sqlx::query_scalar("SELECT currency FROM accounts WHERE id = ?")
         .bind(&tpl.account_id)
         .fetch_optional(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
         .unwrap_or_else(|| "TWD".to_string());
 
     let still_enabled = match end_date {
@@ -187,7 +187,7 @@ pub async fn post_recurring_rule(
         None => true,
     };
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     if !skip {
         let tx_id = new_id();
         sqlx::query(
@@ -207,7 +207,7 @@ pub async fn post_recurring_rule(
         .bind(now)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         let tx_payload = serde_json::json!({
             "id": tx_id,
@@ -228,7 +228,7 @@ pub async fn post_recurring_rule(
     .bind(&rule_id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let rule_payload = serde_json::json!({
         "id": rule_id,
@@ -237,7 +237,7 @@ pub async fn post_recurring_rule(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "recurring_rule", &rule_id, SyncOp::Upsert, &rule_payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -269,7 +269,7 @@ pub async fn check_due_recurring(
                 .bind(&rule.id)
                 .fetch_optional(&state.pool)
                 .await
-                .map_err(|e| e.to_string())?;
+                .stringify_err()?;
                 match refreshed {
                     Some((nd, en)) if en != 0 => cur_date = nd,
                     _ => break,

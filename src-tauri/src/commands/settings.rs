@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::enqueue_outbox;
+use crate::repo::{enqueue_outbox, StringifyErr};
 
 /// 僅屬於本機裝置安全性的設定鍵，禁止寫入 sync_outbox 以避免敏感資訊送上雲端
 const LOCAL_ONLY_SETTINGS: &[&str] = &["app_pin_hash"];
@@ -28,7 +28,7 @@ pub async fn get_exchange_rates(
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     Ok(rows
         .into_iter()
@@ -56,7 +56,7 @@ pub async fn upsert_exchange_rate(
     let now = now_unix_ms();
     let entity_id = format!("{base}:{quote}");
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO exchange_rates (base_currency, quote_currency, rate_e6, updated_at)          VALUES (?, ?, ?, ?)          ON CONFLICT(base_currency, quote_currency) DO UPDATE SET             rate_e6 = excluded.rate_e6, updated_at = excluded.updated_at",
     )
@@ -66,7 +66,7 @@ pub async fn upsert_exchange_rate(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let payload = serde_json::json!({
         "base_currency": base,
@@ -83,7 +83,7 @@ pub async fn upsert_exchange_rate(
         now,
     )
     .await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -94,7 +94,7 @@ pub async fn get_app_settings(
     let rows = sqlx::query("SELECT key, value_json FROM app_settings")
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
     let mut map = HashMap::new();
     for r in rows {
         map.insert(r.get("key"), r.get("value_json"));
@@ -109,7 +109,7 @@ pub async fn set_app_setting(
     value_json: String,
 ) -> Result<(), String> {
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)          ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
     )
@@ -118,12 +118,12 @@ pub async fn set_app_setting(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     if !LOCAL_ONLY_SETTINGS.contains(&key.as_str()) {
         let payload = serde_json::json!({ "key": key, "value_json": value_json, "updated_at": now });
         enqueue_outbox(&mut tx, "app_setting", &key, SyncOp::Upsert, &payload, now).await?;
     }
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }

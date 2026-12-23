@@ -14,7 +14,7 @@ use tauri::State;
 
 use super::{existing_dedup_sets, is_valid_iso_date, parse_rate_e6, CsvImportResult};
 use crate::commands::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[tauri::command]
 pub async fn commit_csv_import(
@@ -25,7 +25,7 @@ pub async fn commit_csv_import(
 ) -> Result<CsvImportResult, String> {
     let ledger_id = active_ledger_id(&state.pool).await?;
     let delim = detect_delimiter(&csv_text);
-    let table = parse_csv(&csv_text, delim).map_err(|e| e.to_string())?;
+    let table = parse_csv(&csv_text, delim).stringify_err()?;
     if table.len() < 2 {
         return Err("CSV 沒有可匯入的資料列".into());
     }
@@ -45,7 +45,7 @@ pub async fn commit_csv_import(
         .bind(&ledger_id)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     {
         acc_map.insert(r.get("name"), r.get("id"));
     }
@@ -55,7 +55,7 @@ pub async fn commit_csv_import(
         .bind(&ledger_id)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     {
         cat_map.insert((r.get("kind"), r.get("name")), r.get("id"));
     }
@@ -65,13 +65,13 @@ pub async fn commit_csv_import(
         .bind(&ledger_id)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     {
         proj_map.insert(r.get("name"), r.get("id"));
     }
 
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let mut imported_count = 0usize;
     let mut skipped_duplicates = 0usize;
     let mut errors: Vec<CsvRowError> = Vec::new();
@@ -180,7 +180,7 @@ pub async fn commit_csv_import(
                 "INSERT INTO accounts (id, ledger_id, name, type, currency, initial_balance_minor, is_hidden, include_in_net_worth, sort_order, updated_at)                  VALUES (?, ?, ?, 'cash', ?, 0, 0, 1, 50, ?)",
             )
             .bind(&aid).bind(&ledger_id).bind(&acc_name).bind(&currency).bind(now)
-            .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            .execute(&mut *tx).await.stringify_err()?;
             let p = serde_json::json!({ "id": aid, "name": acc_name, "currency": currency, "updated_at": now });
             enqueue_outbox(&mut tx, "account", &aid, SyncOp::Upsert, &p, now).await?;
             acc_map.insert(acc_name.clone(), aid.clone());
@@ -199,7 +199,7 @@ pub async fn commit_csv_import(
                     "INSERT INTO accounts (id, ledger_id, name, type, currency, initial_balance_minor, is_hidden, include_in_net_worth, sort_order, updated_at)                      VALUES (?, ?, ?, 'cash', ?, 0, 0, 1, 50, ?)",
                 )
                 .bind(&tid).bind(&ledger_id).bind(&to_acc_name).bind(&currency).bind(now)
-                .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+                .execute(&mut *tx).await.stringify_err()?;
                 let p = serde_json::json!({ "id": tid, "name": to_acc_name, "currency": currency, "updated_at": now });
                 enqueue_outbox(&mut tx, "account", &tid, SyncOp::Upsert, &p, now).await?;
                 acc_map.insert(to_acc_name.clone(), tid.clone());
@@ -233,7 +233,7 @@ pub async fn commit_csv_import(
                         "INSERT INTO categories (id, ledger_id, parent_id, kind, name, sort_order, updated_at)                          VALUES (?, ?, NULL, ?, ?, 50, ?)",
                     )
                     .bind(&pid).bind(&ledger_id).bind(tx_type).bind(&cat_name).bind(now)
-                    .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+                    .execute(&mut *tx).await.stringify_err()?;
                     let p = serde_json::json!({ "id": pid, "kind": tx_type, "name": cat_name, "updated_at": now });
                     enqueue_outbox(&mut tx, "category", &pid, SyncOp::Upsert, &p, now).await?;
                     cat_map.insert((tx_type.to_string(), cat_name.clone()), pid.clone());
@@ -247,7 +247,7 @@ pub async fn commit_csv_import(
                 "INSERT INTO categories (id, ledger_id, parent_id, kind, name, sort_order, updated_at)                  VALUES (?, ?, ?, ?, ?, 50, ?)",
             )
             .bind(&cid).bind(&ledger_id).bind(&parent_id).bind(tx_type).bind(target_cat_name).bind(now)
-            .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            .execute(&mut *tx).await.stringify_err()?;
             let p = serde_json::json!({ "id": cid, "parent_id": parent_id, "kind": tx_type, "name": target_cat_name, "updated_at": now });
             enqueue_outbox(&mut tx, "category", &cid, SyncOp::Upsert, &p, now).await?;
             cat_map.insert((tx_type.to_string(), target_cat_name.clone()), cid.clone());
@@ -267,7 +267,7 @@ pub async fn commit_csv_import(
                 "INSERT INTO projects (id, ledger_id, name, status, updated_at) VALUES (?, ?, ?, 'active', ?)",
             )
             .bind(&pid).bind(&ledger_id).bind(&proj_name).bind(now)
-            .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            .execute(&mut *tx).await.stringify_err()?;
             let p = serde_json::json!({ "id": pid, "name": proj_name, "status": "active", "updated_at": now });
             enqueue_outbox(&mut tx, "project", &pid, SyncOp::Upsert, &p, now).await?;
             proj_map.insert(proj_name.clone(), pid.clone());
@@ -308,7 +308,7 @@ pub async fn commit_csv_import(
         .bind(now)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
 
         if !id_col.is_empty() {
             ids.insert(id_col);
@@ -332,7 +332,7 @@ pub async fn commit_csv_import(
     }
 
     if !errors.is_empty() {
-        tx.rollback().await.map_err(|e| e.to_string())?;
+        tx.rollback().await.stringify_err()?;
         return Ok(CsvImportResult {
             imported_count: 0,
             skipped_duplicates: 0,
@@ -340,7 +340,7 @@ pub async fn commit_csv_import(
         });
     }
 
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(CsvImportResult {
         imported_count,
         skipped_duplicates,

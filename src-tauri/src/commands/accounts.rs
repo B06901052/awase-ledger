@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountView {
@@ -82,7 +82,7 @@ pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountView
     .bind(&ledger_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     // 一次彙總所有未刪除交易對帳戶餘額的異動
     let tx_rows = sqlx::query(
@@ -91,7 +91,7 @@ pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountView
     .bind(&ledger_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let mut deltas: HashMap<String, i64> = HashMap::new();
     for r in tx_rows {
@@ -162,7 +162,7 @@ pub async fn create_account(
     let now = now_unix_ms();
     let sort_order = input.sort_order.unwrap_or(10);
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     sqlx::query(
         "INSERT INTO accounts (            id, ledger_id, name, type, currency, initial_balance_minor,             credit_limit_minor, billing_day, payment_due_day, is_hidden,             include_in_net_worth, color, icon, sort_order, updated_at, deleted_at         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
     )
@@ -183,7 +183,7 @@ pub async fn create_account(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let payload = serde_json::json!({
         "id": id,
@@ -197,7 +197,7 @@ pub async fn create_account(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "account", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(id)
 }
 
@@ -215,7 +215,7 @@ pub async fn update_account(
     let currency = input.currency.trim().to_ascii_uppercase();
     let now = now_unix_ms();
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE accounts SET             name = ?, type = ?, currency = ?, initial_balance_minor = ?,             credit_limit_minor = ?, billing_day = ?, payment_due_day = ?,             is_hidden = ?, include_in_net_worth = ?, color = ?, icon = ?,             sort_order = COALESCE(?, sort_order), updated_at = ?          WHERE id = ? AND deleted_at IS NULL",
     )
@@ -235,7 +235,7 @@ pub async fn update_account(
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     if res.rows_affected() == 0 {
         return Err("找不到對應帳戶".into());
@@ -252,7 +252,7 @@ pub async fn update_account(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "account", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -265,14 +265,14 @@ pub async fn delete_account(state: State<'_, AppState>, id: String) -> Result<()
     .bind(&id)
     .fetch_one(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     if tx_count > 0 {
         return Err(format!("此帳戶尚有 {tx_count} 筆有效紀錄，無法刪除（建議改設為隱藏）"));
     }
 
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE accounts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
     )
@@ -281,14 +281,14 @@ pub async fn delete_account(state: State<'_, AppState>, id: String) -> Result<()
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     if res.rows_affected() == 0 {
         return Err("找不到對應帳戶".into());
     }
 
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
     enqueue_outbox(&mut tx, "account", &id, SyncOp::Delete, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -302,7 +302,7 @@ pub async fn get_net_worth_summary(state: State<'_, AppState>) -> Result<NetWort
     .bind(&ledger_id)
     .fetch_optional(&state.pool)
     .await
-    .map_err(|e| e.to_string())?
+    .stringify_err()?
     .unwrap_or_else(|| "TWD".to_string());
 
     let rate_rows = sqlx::query(
@@ -311,7 +311,7 @@ pub async fn get_net_worth_summary(state: State<'_, AppState>) -> Result<NetWort
     .bind(&base_currency)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let mut rates: HashMap<String, i64> = HashMap::new();
     rates.insert(base_currency.clone(), 1_000_000);

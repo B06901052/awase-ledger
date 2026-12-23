@@ -5,7 +5,7 @@ use sqlx::Row;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::{active_ledger_id, enqueue_outbox};
+use crate::repo::{active_ledger_id, enqueue_outbox, StringifyErr};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BudgetView {
@@ -41,7 +41,7 @@ pub async fn list_budgets(
     .bind(&year_month)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
@@ -56,7 +56,7 @@ pub async fn list_budgets(
             .bind(cid)
             .fetch_one(&state.pool)
             .await
-            .map_err(|e| e.to_string())?
+            .stringify_err()?
         } else {
             sqlx::query_scalar(
                 "SELECT COALESCE(SUM(amount_minor), 0)                  FROM transactions                  WHERE ledger_id = ? AND deleted_at IS NULL AND tx_type = 'expense'                    AND occurred_date LIKE ?",
@@ -65,7 +65,7 @@ pub async fn list_budgets(
             .bind(&pattern)
             .fetch_one(&state.pool)
             .await
-            .map_err(|e| e.to_string())?
+            .stringify_err()?
         };
 
         out.push(BudgetView {
@@ -94,7 +94,7 @@ pub async fn upsert_budget(
     let now = now_unix_ms();
     let cat_id = input.category_id.filter(|s| !s.is_empty());
 
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let existing: Option<String> = if let Some(ref cid) = cat_id {
         sqlx::query_scalar(
             "SELECT id FROM budgets              WHERE ledger_id = ? AND category_id = ? AND year_month = ? AND deleted_at IS NULL",
@@ -104,7 +104,7 @@ pub async fn upsert_budget(
         .bind(&input.year_month)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     } else {
         sqlx::query_scalar(
             "SELECT id FROM budgets              WHERE ledger_id = ? AND category_id IS NULL AND year_month = ? AND deleted_at IS NULL",
@@ -113,7 +113,7 @@ pub async fn upsert_budget(
         .bind(&input.year_month)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     };
 
     let id = if let Some(eid) = existing {
@@ -126,7 +126,7 @@ pub async fn upsert_budget(
         .bind(&eid)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
         eid
     } else {
         let nid = new_id();
@@ -142,7 +142,7 @@ pub async fn upsert_budget(
         .bind(now)
         .execute(&mut *tx)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
         nid
     };
 
@@ -156,14 +156,14 @@ pub async fn upsert_budget(
         "updated_at": now,
     });
     enqueue_outbox(&mut tx, "budget", &id, SyncOp::Upsert, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(id)
 }
 
 #[tauri::command]
 pub async fn delete_budget(state: State<'_, AppState>, id: String) -> Result<(), String> {
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let res = sqlx::query(
         "UPDATE budgets SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
     )
@@ -172,13 +172,13 @@ pub async fn delete_budget(state: State<'_, AppState>, id: String) -> Result<(),
     .bind(&id)
     .execute(&mut *tx)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     if res.rows_affected() == 0 {
         return Err("找不到對應預算".into());
     }
     let payload = serde_json::json!({ "id": id, "deleted_at": now });
     enqueue_outbox(&mut tx, "budget", &id, SyncOp::Delete, &payload, now).await?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(())
 }
 
@@ -196,10 +196,10 @@ pub async fn copy_budgets_from_month(
     .bind(&source_ym)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let now = now_unix_ms();
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = state.pool.begin().await.stringify_err()?;
     let mut count = 0usize;
     for r in rows {
         let cat_id: Option<String> = r.get("category_id");
@@ -210,18 +210,18 @@ pub async fn copy_budgets_from_month(
                 "SELECT id FROM budgets WHERE ledger_id = ? AND category_id = ? AND year_month = ? AND deleted_at IS NULL",
             )
             .bind(&ledger_id).bind(cid).bind(&target_ym)
-            .fetch_optional(&mut *tx).await.map_err(|e| e.to_string())?
+            .fetch_optional(&mut *tx).await.stringify_err()?
         } else {
             sqlx::query_scalar(
                 "SELECT id FROM budgets WHERE ledger_id = ? AND category_id IS NULL AND year_month = ? AND deleted_at IS NULL",
             )
             .bind(&ledger_id).bind(&target_ym)
-            .fetch_optional(&mut *tx).await.map_err(|e| e.to_string())?
+            .fetch_optional(&mut *tx).await.stringify_err()?
         };
         let id = if let Some(eid) = existing {
             sqlx::query("UPDATE budgets SET amount_minor = ?, alert_threshold_pct = ?, updated_at = ? WHERE id = ?")
                 .bind(amount_minor).bind(threshold).bind(now).bind(&eid)
-                .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+                .execute(&mut *tx).await.stringify_err()?;
             eid
         } else {
             let nid = new_id();
@@ -230,7 +230,7 @@ pub async fn copy_budgets_from_month(
             )
             .bind(&nid).bind(&ledger_id).bind(&cat_id).bind(&target_ym)
             .bind(amount_minor).bind(threshold).bind(now)
-            .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            .execute(&mut *tx).await.stringify_err()?;
             nid
         };
         let payload = serde_json::json!({
@@ -241,6 +241,6 @@ pub async fn copy_budgets_from_month(
         enqueue_outbox(&mut tx, "budget", &id, SyncOp::Upsert, &payload, now).await?;
         count += 1;
     }
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await.stringify_err()?;
     Ok(count)
 }

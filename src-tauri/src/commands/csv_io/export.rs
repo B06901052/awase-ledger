@@ -10,7 +10,7 @@ use tauri::State;
 
 use super::CsvExportFilter;
 use crate::commands::health::AppState;
-use crate::repo::active_ledger_id;
+use crate::repo::{active_ledger_id, StringifyErr};
 
 fn fmt_minor_signed(m: i64) -> String {
     let sign = if m < 0 { "-" } else { "" };
@@ -34,7 +34,7 @@ async fn query_export_rows(
     .bind(ledger_id)
     .fetch_all(pool)
     .await
-    .map_err(|e| e.to_string())
+    .stringify_err()
 }
 
 fn row_matches_filter(r: &sqlx::sqlite::SqliteRow, f: &CsvExportFilter) -> bool {

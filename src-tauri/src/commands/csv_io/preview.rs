@@ -9,7 +9,7 @@ use tauri::State;
 
 use super::{existing_dedup_sets, is_valid_iso_date, CsvPreviewResult, CsvPreviewRow};
 use crate::commands::health::AppState;
-use crate::repo::active_ledger_id;
+use crate::repo::{active_ledger_id, StringifyErr};
 
 #[tauri::command]
 pub async fn preview_csv_import(
@@ -18,7 +18,7 @@ pub async fn preview_csv_import(
 ) -> Result<CsvPreviewResult, String> {
     let ledger_id = active_ledger_id(&state.pool).await?;
     let delim = detect_delimiter(&csv_text);
-    let table = parse_csv(&csv_text, delim).map_err(|e| e.to_string())?;
+    let table = parse_csv(&csv_text, delim).stringify_err()?;
     if table.is_empty() {
         return Err("CSV 內容為空".into());
     }

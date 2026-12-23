@@ -3,7 +3,7 @@ use sqlx::Row;
 use tauri::State;
 
 use super::health::AppState;
-use crate::repo::active_ledger_id;
+use crate::repo::{active_ledger_id, StringifyErr};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CategoryBreakdownItem {
@@ -60,7 +60,7 @@ pub async fn get_report_overview(
     .bind(&pattern)
     .fetch_one(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
 
     let income_minor: i64 = totals.get("inc");
     let expense_minor: i64 = totals.get("exp");
@@ -72,7 +72,7 @@ pub async fn get_report_overview(
     .bind(&pattern)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     let mixed_currencies: Vec<String> = mixed_rows.into_iter().map(|r| r.get("currency")).collect();
 
     // Category breakdown: root aggregation when drill_parent_id is None, else subcategories of that parent
@@ -87,7 +87,7 @@ pub async fn get_report_overview(
         .bind(&pid)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     } else {
         sqlx::query(
             "SELECT COALESCE(p.id, c.id) AS cid,                     COALESCE(p.name, c.name, '未分類') AS cname,                     COALESCE(p.color, c.color, '#64748b') AS ccolor,                     SUM(t.amount_minor) AS amt              FROM transactions t              LEFT JOIN categories c ON c.id = t.category_id              LEFT JOIN categories p ON p.id = c.parent_id              WHERE t.ledger_id = ? AND t.deleted_at IS NULL AND t.tx_type = ?                AND t.occurred_date LIKE ?              GROUP BY COALESCE(p.id, c.id)              ORDER BY amt DESC",
@@ -97,7 +97,7 @@ pub async fn get_report_overview(
         .bind(&pattern)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?
+        .stringify_err()?
     };
 
     let category_breakdown = cat_rows
@@ -124,7 +124,7 @@ pub async fn get_report_overview(
         .bind(&pattern)
         .fetch_all(&state.pool)
         .await
-        .map_err(|e| e.to_string())?;
+        .stringify_err()?;
     let trend = trend_rows
         .into_iter()
         .map(|r| {
@@ -145,7 +145,7 @@ pub async fn get_report_overview(
     .bind(&ledger_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|e| e.to_string())?;
+    .stringify_err()?;
     let projects = proj_rows
         .into_iter()
         .map(|r| ProjectSummaryPoint {
