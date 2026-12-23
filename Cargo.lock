@@ -597,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "cw-ledger-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -610,9 +610,11 @@ dependencies = [
 
 [[package]]
 name = "cw-rust-ledger-app"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
+ "chrono",
  "cw-ledger-core",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",

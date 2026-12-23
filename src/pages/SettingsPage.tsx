@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { Lock, QrCode, Unlock } from "lucide-react";
 import { api } from "../lib/ipc";
 import { sha256Hex } from "../lib/hash";
@@ -40,6 +41,13 @@ export default function SettingsPage({
   const [oldPinInput, setOldPinInput] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [msg, setMsg] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [appVersion, setAppVersion] = useState("0.3.0");
+
+  useEffect(() => {
+    getVersion()
+      .then(setAppVersion)
+      .catch(() => setAppVersion("0.3.0"));
+  }, []);
 
   const handleAccent = async (hex: string) => {
     onAccentChange(hex);
@@ -192,6 +200,10 @@ export default function SettingsPage({
           )}
         </form>
       </div>
+
+      <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+        日和記帳 v{appVersion}
+      </p>
     </div>
   );
 }
